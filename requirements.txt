@@ -1,0 +1,8 @@
+Flask
+easyocr
+pandas
+opencv-python-headless  # Usamos la versión headless para servidores
+pyzbar
+rapidfuzz
+openpyxl # Necesario para que pandas lea .xlsx
+gunicorn # Servidor de producción para Flask

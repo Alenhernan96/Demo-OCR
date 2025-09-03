@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Demo de Validación de Recetas</title>
+    <style>
+      /* Estilos básicos para la demo */
+      body {
+        font-family: sans-serif;
+        max-width: 800px;
+        margin: auto;
+        padding: 20px;
+      }
+      .botones {
+        margin-bottom: 20px;
+      }
+      #spinner {
+        display: none;
+      }
+      #resultados {
+        border: 1px solid #ccc;
+        padding: 15px;
+        margin-top: 20px;
+        white-space: pre-wrap;
+      }
+      #camara-container {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0, 0, 0, 0.8);
+        display: none;
+        justify-content: center;
+        align-items: center;
+        flex-direction: column;
+      }
+      video {
+        max-width: 90%;
+        max-height: 70%;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Demo de Validación de Recetas OCR</h1>
+    <p>
+      Sube una foto de una receta o usa la cámara de tu celular para procesarla.
+    </p>
+
+    <div class="botones">
+      <input type="file" id="uploadInput" accept="image/*" />
+      <button id="camaraBtn">📷 Iniciar Cámara</button>
+    </div>
+
+    <div id="spinner">Procesando...</div>
+    <pre id="resultados">Aquí aparecerán los resultados...</pre>
+
+    <div id="camara-container">
+      <video id="video" autoplay></video>
+      <button id="snapBtn">Tomar Foto</button>
+      <button id="cerrarCamaraBtn">Cerrar</button>
+    </div>
+
+    <script>
+      const uploadInput = document.getElementById("uploadInput");
+      const camaraBtn = document.getElementById("camaraBtn");
+      const resultadosDiv = document.getElementById("resultados");
+      const spinner = document.getElementById("spinner");
+
+      // Lógica para subir archivo
+      uploadInput.addEventListener("change", (event) => {
+        const file = event.target.files[0];
+        if (file) {
+          enviarArchivo(file);
+        }
+      });
+
+      // Lógica de la cámara
+      const camaraContainer = document.getElementById("camara-container");
+      const video = document.getElementById("video");
+      const snapBtn = document.getElementById("snapBtn");
+      const cerrarCamaraBtn = document.getElementById("cerrarCamaraBtn");
+
+      camaraBtn.addEventListener("click", async () => {
+        camaraContainer.style.display = "flex";
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "environment" },
+        });
+        video.srcObject = stream;
+      });
+
+      snapBtn.addEventListener("click", () => {
+        const canvas = document.createElement("canvas");
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        canvas.getContext("2d").drawImage(video, 0, 0);
+        canvas.toBlob((blob) => {
+          enviarArchivo(blob, "foto.jpg");
+        }, "image/jpeg");
+        cerrarCamara();
+      });
+
+      cerrarCamaraBtn.addEventListener("click", cerrarCamara);
+
+      function cerrarCamara() {
+        const stream = video.srcObject;
+        if (stream) {
+          stream.getTracks().forEach((track) => track.stop());
+        }
+        camaraContainer.style.display = "none";
+      }
+
+      // Función para enviar el archivo (desde subida o cámara) al backend
+      function enviarArchivo(file, fileName = "uploaded_image.jpg") {
+        const formData = new FormData();
+        formData.append("file", file, fileName);
+
+        spinner.style.display = "block";
+        resultadosDiv.textContent = "Enviando imagen...";
+
+        fetch("/procesar", {
+          method: "POST",
+          body: formData,
+        })
+          .then((response) => response.json())
+          .then((data) => {
+            spinner.style.display = "none";
+
+            // --- AJUSTE CLAVE ---
+            // En lugar de mostrar el JSON, ahora mostramos el texto del reporte
+            if (data.reporte_texto) {
+              resultadosDiv.textContent = data.reporte_texto;
+            } else {
+              // Muestra el error si algo falló
+              resultadosDiv.textContent = JSON.stringify(data, null, 2);
+            }
+            // --- FIN DEL AJUSTE ---
+          })
+          .catch((error) => {
+            spinner.style.display = "none";
+            resultadosDiv.textContent = "Error: " + error;
+          });
+      }
+    </script>
+  </body>
+</html>
